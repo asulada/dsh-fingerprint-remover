@@ -1,6 +1,6 @@
 {
   "name": "dsh-fingerprint-remover",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Removes the host client fingerprints that WorkBuddy's gateway rejects with 400 / code 11-128: the reference-rules sentence pair, the harness identity and GUI paragraphs, runtime-context paths, replayed history, tool descriptions, and the outbound User-Agent.",
   "type": "module",
   "main": "lib/index.js",
