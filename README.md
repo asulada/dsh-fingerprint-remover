@@ -136,15 +136,18 @@ GET /dsh-fingerprint-remover
 `dumpPath` writes a local JSON snapshot of the last scrubbed request, useful for
 verification. It is off by default and never leaves the machine.
 
-The same switches appear in the dsh settings panel, one toggle per field. Saving
-a value takes effect on the next request without restarting the host, because
-the fields are declared `volatile()` and the plugin re-reads them every request.
-The `/fingerprint <layer> on|off` commands add a process-local override on top
-of the saved values; a restart clears those overrides.
+The same switches appear on the **Plugins** page, inside this bundle's detail
+view, one toggle per field. The client entry (`lib/client.js`) registers them on
+the `plugins.bundle.config` slot and reads/writes the profile entry through the
+shared `configForms` service, so a saved value takes effect on the next request
+without restarting the host — the fields are declared `volatile()` and the
+plugin re-reads them every request. The `/fingerprint <layer> on|off` commands
+add a process-local override on top of the saved values; a restart clears those
+overrides.
 
-Requires `dsh >= 0.2.0-rc.1`. The settings-panel toggles rely on the host
-rendering plugin `Config` schemas with `volatile()` support; on older builds the
-plugin still works, only the panel rows are missing.
+Requires `dsh >= 0.2.0-rc.1`. The on-page toggles need a host that publishes the
+`plugins.bundle.config` slot and the `configForms` service; on older builds the
+plugin still works and the commands remain, only the page section is missing.
 
 ## How it works
 

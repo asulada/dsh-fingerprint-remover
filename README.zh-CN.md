@@ -121,9 +121,9 @@ GET /dsh-fingerprint-remover
 
 `dumpPath` 会把最近一次清洗后的请求写成一份本地 JSON 快照，便于核对。默认关闭，数据不会离开本机。
 
-这些开关也会出现在 dsh 设置面板里，每个字段一个开关。保存后下一次请求即生效，无需重启宿主，因为字段声明为 `volatile()`，插件每次请求都会重新读取。`/fingerprint <layer> on|off` 命令会在保存值之上加一层进程内覆盖，重启后覆盖清空。
+这些开关也会出现在 **Plugins（插件）页**中本插件的详情里，每个字段一个开关。client 入口（`lib/client.js`）把它们注册到 `plugins.bundle.config` 插槽，并通过共享的 `configForms` 服务读写 profile entry，因此保存后下一次请求即生效，无需重启宿主——字段声明为 `volatile()`，插件每次请求都会重新读取。`/fingerprint <layer> on|off` 命令会在保存值之上加一层进程内覆盖，重启后覆盖清空。
 
-需要 `dsh >= 0.2.0-rc.1`。设置面板的开关依赖宿主渲染插件的 `Config` schema（`volatile()` 支持）；旧版本上插件仍可用，只是面板里没有这些开关行。
+需要 `dsh >= 0.2.0-rc.1`。页面开关依赖宿主提供 `plugins.bundle.config` 插槽和 `configForms` 服务；旧版本上插件仍可用，命令也仍然有效，只是详情页里没有这一块。
 
 ## 工作原理
 

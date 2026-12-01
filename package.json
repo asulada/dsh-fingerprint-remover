@@ -6,6 +6,7 @@
   "main": "lib/index.js",
   "exports": {
     ".": "./lib/index.js",
+    "./client": "./lib/client.js",
     "./sanitize": "./lib/sanitize.js",
     "./package.json": "./package.json"
   },
@@ -20,6 +21,14 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-settings-plugins"
+      ]
     },
     "engines": {
       "dsh": ">=0.2.0-rc.1"
@@ -68,5 +77,8 @@
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.19.0"
+  },
+  "peerDependencies": {
+    "react": ">=18"
   }
 }
