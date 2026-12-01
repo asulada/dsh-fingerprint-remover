@@ -5,6 +5,8 @@
 [![test](https://github.com/LhyCloud/dsh-fingerprint-remover/actions/workflows/test.yml/badge.svg)](https://github.com/LhyCloud/dsh-fingerprint-remover/actions/workflows/test.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+[English](README.md) | [简体中文](README.zh-CN.md)
+
 [Contributing](CONTRIBUTING.md)
 
 Removes the client fingerprints that the WorkBuddy gateway rejects with
