@@ -23,6 +23,11 @@ test('plugin identity matches the published package', () => {
 const CONFIG = {
   identityReplacement: DEFAULT_IDENTITY_REPLACEMENT,
   brandReplacement: 'DeepSeek',
+  sanitizeUserMessages: true,
+  sanitizeRuntimeContext: true,
+  sanitizeAssistantMessages: true,
+  sanitizeToolResults: true,
+  sanitizeToolDescriptions: true,
 }
 
 function makeCtx() {
@@ -214,13 +219,13 @@ test('sanitizeRequest cleans system, runtime context, tool text, and tool result
   )
   // Normal user messages are user data and must survive verbatim.
   assert.equal(options.messages[1].content[0].text, 'please keep my DSH note intact')
-  // Tool results are harness-generated history and are scrubbed by default.
+  // Tool results are scrubbed because CONFIG turns the tool switch on.
   assert.ok(!options.messages[2].content[0].text.includes('D:\\DSH'))
   assert.ok(!options.tools[0].description.includes('DSH_'))
   assert.ok(!options.tools[0].parameters.properties.workdir.description.includes('DSH'))
 })
 
-test('normal user messages are scrubbed by default and preserved when disabled', () => {
+test('normal user messages are scrubbed only when the switch is on', () => {
   const make = () => ({
     provider: 'workbuddy',
     system: '',
@@ -328,6 +333,126 @@ test('installed fetch rewrites harness attribution and passes other traffic thro
       headers: { 'user-agent': 'deepseek-harness/0.2.1-rc.3' },
     })
     assert.equal(calls[3].headers.get('user-agent'), 'WorkBuddy/5.8.4 workbuddy-ai/5.8.4 CLI/2.161.0')
+  } finally {
+    globalThis.fetch = originalFetch
+    delete globalThis[Symbol.for('dsh-fingerprint-remover.fetch')]
+    delete globalThis[Symbol.for('dsh-fingerprint-remover.state')]
+  }
+})
+
+test('content layers are untouched by default; system is always scrubbed', () => {
+  const body = JSON.stringify({
+    messages: [
+      { role: 'system', content: 'DeepSeek Harness' },
+      { role: 'user', content: 'my dsh note' },
+      { role: 'assistant', content: 'the dsh answer' },
+      { role: 'tool', content: 'cwd is D:\\DSH' },
+    ],
+    tools: [{ name: 'read', description: 'Reads DSH files.', parameters: {} }],
+  })
+  const result = sanitizeJsonBody(body, {})
+  assert.ok(result)
+  assert.equal(result.payload.messages[0].content, 'host')
+  assert.equal(result.payload.messages[1].content, 'my dsh note')
+  assert.equal(result.payload.messages[2].content, 'the dsh answer')
+  assert.equal(result.payload.messages[3].content, 'cwd is D:\\DSH')
+  assert.equal(result.payload.tools[0].description, 'Reads DSH files.')
+})
+
+test('Responses API body is mapped onto the internal model and sanitized', () => {
+  const body = JSON.stringify({
+    model: 'gpt-4.1',
+    instructions: 'You are an AI agent powered by DeepSeek Harness.',
+    input: [
+      { role: 'user', content: 'hi' },
+      { type: 'function_call_output', call_id: 'c1', output: 'cwd is D:\\DSH' },
+      {
+        type: 'function_call',
+        call_id: 'c2',
+        name: 'read',
+        arguments: '{"path":"D:\\\\DSH\\\\a.js"}',
+      },
+      { type: 'reasoning', summary: [] },
+    ],
+    tools: [
+      { type: 'function', name: 'read', description: 'Reads DSH files.', parameters: {} },
+    ],
+  })
+  const result = sanitizeJsonBody(body, {
+    identityReplacement: '',
+    brandReplacement: 'host',
+    sanitizeToolResults: true,
+    sanitizeToolDescriptions: true,
+    sanitizeAssistantMessages: true,
+    sanitizeUserMessages: false,
+  })
+  assert.ok(result)
+  assert.equal(result.changed, true)
+  assert.equal(result.payload.instructions, '')
+  assert.equal(result.payload.input[0].content, 'hi')
+  assert.equal(result.payload.input[1].output, 'cwd is <workspace>')
+  assert.equal(result.payload.input[1].call_id, 'c1')
+  assert.ok(result.payload.input[2].arguments.includes('<workspace>'))
+  assert.equal(result.payload.input[2].name, 'read')
+  assert.deepEqual(result.payload.input[3], { type: 'reasoning', summary: [] })
+  assert.equal(result.payload.tools[0].description, 'Reads the host files.')
+  assert.equal(result.payload.tools[0].type, 'function')
+})
+
+test('Responses API string input is treated as a user message', () => {
+  const body = JSON.stringify({ model: 'gpt-4.1', instructions: 'x', input: 'my dsh note' })
+  const result = sanitizeJsonBody(body, { brandReplacement: 'host', sanitizeUserMessages: true })
+  assert.ok(result)
+  assert.equal(result.payload.input, 'my host note')
+})
+
+test('Chat Completions nested tool descriptions are scrubbed when enabled', () => {
+  const body = JSON.stringify({
+    model: 'x',
+    messages: [{ role: 'user', content: 'hi' }],
+    tools: [
+      {
+        type: 'function',
+        function: { name: 'read', description: 'Reads DeepSeek Harness files.' },
+      },
+    ],
+  })
+  const result = sanitizeJsonBody(body, {
+    brandReplacement: 'host',
+    sanitizeToolDescriptions: true,
+  })
+  assert.ok(result)
+  assert.equal(result.payload.tools[0].function.description, 'Reads host files.')
+})
+
+test('slash command toggles content switches at runtime', () => {
+  const originalFetch = globalThis.fetch
+  try {
+    const ctx = makeCtx()
+    apply(ctx, {})
+    const command = ctx.commands.find((entry) => entry.name === 'fingerprint')
+
+    const on = command.handler({ rawInput: 'user on' })
+    assert.equal(on.kind, 'success')
+    assert.match(on.text, /user messages\s*:\s*scrubbed/)
+
+    const off = command.handler({ rawInput: 'user off' })
+    assert.match(off.text, /user messages\s*:\s*kept/)
+
+    assert.equal(command.handler({ rawInput: 'user' }).kind, 'error')
+    for (const input of [
+      'runtime on',
+      'assistant on',
+      'tool-results on',
+      'tool-descriptions on',
+    ]) {
+      assert.equal(command.handler({ rawInput: input }).kind, 'success', input)
+    }
+
+    const offLayer = command.handler({ rawInput: 'off' })
+    assert.match(offLayer.text, /OFF/)
+    const onLayer = command.handler({ rawInput: 'on' })
+    assert.match(onLayer.text, /ACTIVE/)
   } finally {
     globalThis.fetch = originalFetch
     delete globalThis[Symbol.for('dsh-fingerprint-remover.fetch')]

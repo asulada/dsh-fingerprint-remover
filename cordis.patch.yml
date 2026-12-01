@@ -10,12 +10,13 @@
 #     enabled: true
 #     providers: []          # [] = all providers; e.g. ['workbuddy', 'buddy']
 #     sanitizePrompt: true
-#     sanitizeToolResults: true
-#     sanitizeUserMessages: true
+#     sanitizeUserMessages: false      # content layers default to untouched
+#     sanitizeRuntimeContext: false
+#     sanitizeAssistantMessages: false
+#     sanitizeToolResults: false
+#     sanitizeToolDescriptions: false
 #     sanitizeUserAgent: true
 #     stripAttributionHeaders: true
-#     referenceRulesReplacement: 'An @ prefix marks a path the user named explicitly.'
-#     hostRuleReplacement: 'Relative paths are resolved against the workspace root, while absolute paths refer to files or directories on the machine.'
 #     verbose: false
 #
 - insert:
@@ -25,8 +26,11 @@
         enabled: true
         providers: []
         sanitizePrompt: true
-        sanitizeToolResults: true
-        sanitizeUserMessages: true
+        sanitizeUserMessages: false
+        sanitizeRuntimeContext: false
+        sanitizeAssistantMessages: false
+        sanitizeToolResults: false
+        sanitizeToolDescriptions: false
         sanitizeUserAgent: true
         stripAttributionHeaders: true
         verbose: false
